@@ -133,4 +133,8 @@ npm run dev --prefix frontend -- --host 127.0.0.1
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173) for the storefront and [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for Swagger. The cart is a frontend demo and does not submit payments or orders.
 
+## Production deployment
+
+See [docs/deployment.md](docs/deployment.md) for the Vercel frontend and Ubuntu VPS deployment setup.
+
 

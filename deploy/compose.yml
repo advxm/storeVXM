@@ -1,0 +1,54 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in deploy/.env}
+    volumes:
+      - qdrant-data:/qdrant/storage
+    networks:
+      - storevxm
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in deploy/.env}
+      QDRANT_COLLECTION: products
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in deploy/.env}
+    volumes:
+      - embedding-cache:/home/storevxm/.cache/huggingface
+    depends_on:
+      - qdrant
+    networks:
+      - storevxm
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+    networks:
+      - storevxm
+
+networks:
+  storevxm:
+
+volumes:
+  qdrant-data:
+  embedding-cache:
+  caddy-data:
+  caddy-config:
