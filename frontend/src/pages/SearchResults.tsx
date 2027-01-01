@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowDownWideNarrow, ArrowLeft, ArrowRight, Check, GitCompareArrows, SlidersHorizontal, Sparkles } from 'lucide-react';
 import Footer from '../components/Footer';
 import ProductCard from '../components/ProductCard';
 import SearchBar from '../components/SearchBar';
+import { usePageScroll } from '../hooks/usePageScroll';
 import { getCategories, readableApiError, searchProducts } from '../services/api';
 import type { Product, SearchMode, SearchResult } from '../types/product';
 
@@ -32,11 +33,23 @@ export default function SearchResults({ onAdd }: SearchResultsProps) {
   const [compareError, setCompareError] = useState('');
   const [loading, setLoading] = useState(Boolean(query));
   const [error, setError] = useState('');
+  const grid = useRef<HTMLDivElement>(null);
+
+  usePageScroll({ section: query ? 'results' : '' });
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
+    // Let the grid resize first, especially on a shorter last page.
+    requestAnimationFrame(() => {
+      grid.current?.focus({ preventScroll: true });
+      grid.current?.scrollIntoView({ block: 'start' });
+    });
+  }
 
   function changeMode(nextMode: SearchMode) {
     const nextParams = new URLSearchParams(params);
     nextParams.set('mode', nextMode);
-    navigate(`/search?${nextParams.toString()}`);
+    navigate(`/search?${nextParams.toString()}#search`);
   }
 
   useEffect(() => setCategory(params.get('category') ?? 'All categories'), [params]);
@@ -101,10 +114,10 @@ export default function SearchResults({ onAdd }: SearchResultsProps) {
         <div className="mx-auto max-w-4xl text-center">
           <p className="eyebrow">The search edit</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-[-0.055em] text-slate-950 sm:text-4xl">A better fit is out there.</h1>
-          <div className="mx-auto mt-6 max-w-3xl text-left"><SearchBar initialQuery={query} initialMode={mode} onModeChange={changeMode} /></div>
+          <div id="search" className="mx-auto mt-6 max-w-3xl text-left"><SearchBar initialQuery={query} initialMode={mode} onModeChange={changeMode} /></div>
         </div>
 
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
+        <div id="results" className="mt-8 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
           <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Results for</p><p className="mt-1 text-lg font-semibold tracking-tight text-slate-900">“{query || 'Tell us what you’re looking for'}”</p></div>
           <div className={`mode-pill ${mode === 'semantic' ? 'mode-pill-green' : 'mode-pill-gray'}`}><span className="grid size-6 place-items-center rounded-full bg-white/70">{mode === 'semantic' ? <Sparkles size={13} /> : <Check size={13} />}</span>{mode === 'semantic' ? 'Semantic search' : 'Keyword search'}</div>
         </div>
@@ -125,7 +138,26 @@ export default function SearchResults({ onAdd }: SearchResultsProps) {
           <section className="min-w-0 flex-1" aria-live="polite">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-500">{loading ? 'Searching the catalogue…' : `${visibleResults.length} ${visibleResults.length === 1 ? 'find' : 'finds'}${visibleResults.length ? ` · page ${page} of ${pageCount}` : ''}`}</p><div className="flex items-center gap-2"><button onClick={() => setCompareOpen((open) => !open)} disabled={loading || !query} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 disabled:opacity-50"><GitCompareArrows size={14} />{compareOpen ? 'Hide comparison' : 'Compare both'}</button><label className="flex items-center gap-2 text-xs text-slate-500"><ArrowDownWideNarrow size={14} /><span className="hidden sm:inline">Sort by</span><select value={sort} onChange={(event) => setSort(event.target.value as SortOption)} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none"><option value="relevance">Relevance</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name</option></select></label></div></div>
             {compareOpen && <ComparisonPanel comparison={comparison} loading={compareLoading} error={compareError} />}
-            {error ? <div className="notice-error" role="alert">{error}<p className="mt-2 text-xs">Check that the API and, for semantic mode, Qdrant are running.</p></div> : loading ? <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-[22px] bg-slate-200" />)}</div> : visibleResults.length ? <><div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">{pageResults.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} showSimilarity={mode === 'semantic'} />)}</div>{pageCount > 1 && <div className="mt-8 flex items-center justify-center gap-4 border-t border-slate-200 pt-5"><button onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"><ArrowLeft size={13} /> Previous</button><span className="text-xs tabular-nums text-slate-500">{page} / {pageCount}</span><button onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page === pageCount} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Next <ArrowRight size={13} /></button></div>}</> : <div className="empty-state"><span className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500"><SearchFallbackIcon /></span><h2 className="mt-4 text-lg font-semibold text-slate-900">No close matches yet</h2><p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Try a broader phrase, switch search mode, or clear a filter to see more of the catalogue.</p></div>}
+            {error ? (
+              <div className="notice-error" role="alert">{error}<p className="mt-2 text-xs">Check that the API and, for semantic mode, Qdrant are running.</p></div>
+            ) : loading ? (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-[22px] bg-slate-200" />)}</div>
+            ) : visibleResults.length ? (
+              <>
+                <div ref={grid} tabIndex={-1} className="results-grid grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+                  {pageResults.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} showSimilarity={mode === 'semantic'} />)}
+                </div>
+                {pageCount > 1 && (
+                  <div className="mt-8 flex items-center justify-center gap-4 border-t border-slate-200 pt-5">
+                    <button onClick={() => changePage(page - 1)} disabled={page === 1} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"><ArrowLeft size={13} /> Previous</button>
+                    <span className="text-xs tabular-nums text-slate-500">{page} / {pageCount}</span>
+                    <button onClick={() => changePage(page + 1)} disabled={page === pageCount} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Next <ArrowRight size={13} /></button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="empty-state"><span className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500"><SearchFallbackIcon /></span><h2 className="mt-4 text-lg font-semibold text-slate-900">No close matches yet</h2><p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Try a broader phrase, switch search mode, or clear a filter to see more of the catalogue.</p></div>
+            )}
           </section>
         </div>
       </main>

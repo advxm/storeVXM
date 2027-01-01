@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Cable, Headphones, Laptop, Smartphone, Tablet, type LucideIcon } from 'lucide-react';
 import Footer from '../components/Footer';
 import ProductArtwork from '../components/ProductArtwork';
 import ProductCard from '../components/ProductCard';
 import SearchBar from '../components/SearchBar';
+import { usePageScroll } from '../hooks/usePageScroll';
 import { getCategories, getProducts, readableApiError } from '../services/api';
 import type { Product } from '../types/product';
 
@@ -36,6 +37,9 @@ export default function Home({ onAdd }: HomeProps) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const activeCategory = searchParams.get('category');
+
+  // The category list above the products changes height when the catalogue arrives.
+  usePageScroll({ section: activeCategory ? 'featured' : '', ready: !activeCategory || !loading });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,8 +78,8 @@ export default function Home({ onAdd }: HomeProps) {
           <div className="home-hero">
             <div className="home-hero-copy">
               <p className="hero-kicker"><span /> Technology, thoughtfully found</p>
-              <h1>Good tech.<br /><em>Better chosen.</em></h1>
-              <p className="home-hero-intro">Tell us what your day asks of you. We’ll help you find the right thing for it.</p>
+              <h1>Technology<br />with <em>good sense.</em></h1>
+              <p className="home-hero-intro">The useful things, thoughtfully brought together. Tell us what you need and we’ll help you find your way.</p>
               <div className="home-search"><SearchBar large /></div>
               <div className="home-suggestions">
                 <span>Try a search</span>
@@ -99,13 +103,16 @@ export default function Home({ onAdd }: HomeProps) {
                 {spotlight && <span className="stage-price">${spotlight.price.toFixed(2)}</span>}
               </div>
               <span className="stage-side-note">A considered collection, made to be useful.</span>
+              {spotlight && (
+                <Link to={`/products/${spotlight.id}`} aria-label={`View ${spotlight.name}`} className="absolute inset-0 z-10 focus-visible:outline-offset-[-4px]" />
+              )}
             </div>
           </div>
-          <div className="hero-footnote"><span>500 considered finds</span><i /><span>{categories.length || 5} useful categories</span><i /><span>One search that understands the difference</span></div>
+          <div className="hero-footnote"><span>500 products in the catalogue</span><i /><span>{categories.length || 5} categories to explore</span><i /><span>Search by need, not just product name</span></div>
         </section>
 
-        <section className="page-wrap category-section">
-          <div className="section-heading"><div><p className="eyebrow">A place to start</p><h2 className="section-title">Browse by what you need.</h2></div><span className="section-aside">Five shelves. Plenty of good finds.</span></div>
+        <section id="discover" className="page-wrap category-section">
+          <div className="section-heading"><div><p className="eyebrow">A place to start</p><h2 className="section-title">Browse by what you need.</h2></div><span className="section-aside">A small edit for a lot of everyday life.</span></div>
           <div className="category-list">
             {categories.map((category, index) => {
               const Icon = categoryIcons[category] ?? Cable;
@@ -121,7 +128,7 @@ export default function Home({ onAdd }: HomeProps) {
           </div>
         </section>
 
-        <section className="page-wrap featured-section">
+        <section id="featured" className="page-wrap featured-section">
           <div className="section-heading"><div><p className="eyebrow">Worth a closer look</p><h2 className="section-title">{activeCategory ? `${activeCategory}, picked for you` : 'A few good places to begin.'}</h2></div><button onClick={() => navigate('/search?q=useful everyday technology&mode=semantic')} className="text-link">See the full collection <ArrowRight size={15} /></button></div>
           {error ? <div className="notice-error mt-6" role="alert">{error}</div> : loading ? <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-7 md:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-sm bg-[#e8e8e3]" />)}</div> : featured.length ? <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">{featured.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} />)}</div> : <p className="mt-6 bg-white p-6 text-sm text-slate-500">Nothing in that category yet.</p>}
         </section>

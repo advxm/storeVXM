@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Plus, ShieldCheck, Truck } from 'lucide-react';
+import { ArrowLeft, Check, Minus, Plus, ShieldCheck } from 'lucide-react';
 import Footer from '../components/Footer';
 import ProductArtwork from '../components/ProductArtwork';
-import { getProduct, readableApiError } from '../services/api';
+import ProductCard from '../components/ProductCard';
+import { usePageScroll } from '../hooks/usePageScroll';
+import { getProduct, getProducts, readableApiError } from '../services/api';
 import type { Product } from '../types/product';
 
 interface ProductDetailsProps {
@@ -11,10 +13,13 @@ interface ProductDetailsProps {
 }
 
 export default function ProductDetails({ onAdd }: ProductDetailsProps) {
+  usePageScroll();
   const { id } = useParams();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [related, setRelated] = useState<Product[]>([]);
+  const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
     const productId = Number(id);
@@ -25,8 +30,13 @@ export default function ProductDetails({ onAdd }: ProductDetailsProps) {
     }
     const controller = new AbortController();
     setLoading(true);
+    setQuantity(1);
     getProduct(productId, controller.signal)
-      .then((item) => { setProduct(item); setError(''); })
+      .then((item) => {
+        setProduct(item);
+        setError('');
+        getProducts(controller.signal).then((items) => setRelated(items.filter((other) => other.id !== item.id && other.category === item.category).slice(0, 4))).catch(() => setRelated([]));
+      })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(readableApiError(reason)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -47,10 +57,14 @@ export default function ProductDetails({ onAdd }: ProductDetailsProps) {
             <p className="mt-5 text-[26px] font-semibold tracking-tight text-slate-900">${product.price.toFixed(2)}</p>
             <p className="mt-5 text-sm leading-7 text-slate-600">{product.description}</p>
             <div className="mt-6 border-y border-slate-200 py-5"><h2 className="text-xs font-semibold uppercase tracking-[0.13em] text-slate-500">Details worth knowing</h2><ul className="mt-3 grid gap-2.5 sm:grid-cols-2">{product.features.map((feature) => <li key={feature} className="flex items-start gap-2 text-sm text-slate-700"><Check size={15} className="mt-0.5 shrink-0 text-emerald-800" />{feature}</li>)}</ul></div>
-            <button onClick={() => onAdd(product)} className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-emerald-950 px-6 py-4 text-sm font-semibold text-white transition hover:bg-emerald-800"><Plus size={17} /> Add to bag · ${product.price.toFixed(2)}</button>
-            <div className="mt-4 grid grid-cols-2 gap-3"><div className="flex items-center gap-2 rounded-xl bg-white/70 p-3 text-[11px] text-slate-500"><Truck size={15} className="shrink-0 text-slate-700" />A thoughtful pick, ready to go</div><div className="flex items-center gap-2 rounded-xl bg-white/70 p-3 text-[11px] text-slate-500"><ShieldCheck size={15} className="shrink-0 text-slate-700" />Synthetic demo catalogue</div></div>
+            <div className="product-buy-row mt-6">
+              <div className="quantity-stepper" aria-label="Quantity"><button onClick={() => setQuantity((value) => Math.max(1, value - 1))} aria-label="Decrease quantity"><Minus size={15} /></button><span>{quantity}</span><button onClick={() => setQuantity((value) => value + 1)} aria-label="Increase quantity"><Plus size={15} /></button></div>
+              <button onClick={() => { for (let count = 0; count < quantity; count += 1) onAdd(product); }} className="product-add-button"><Plus size={17} /> Add to bag · ${(product.price * quantity).toFixed(2)}</button>
+            </div>
+            <div className="mt-4 flex items-center gap-2 border-t border-slate-200 pt-4 text-[11px] text-slate-500"><ShieldCheck size={15} className="shrink-0 text-slate-700" />Catalogue details are provided for this StoreVXM demo.</div>
           </div>
         </div>
+        {related.length > 0 && <section className="related-section"><div className="section-heading"><div><p className="eyebrow">A few things in the same orbit</p><h2 className="section-title">More from {product.category.toLowerCase()}.</h2></div><Link to={`/search?q=${encodeURIComponent(product.category)}&mode=semantic&category=${encodeURIComponent(product.category)}`} className="text-link">View category <ArrowLeft size={14} className="rotate-180" /></Link></div><div className="related-grid">{related.map((item) => <ProductCard key={item.id} product={item} onAdd={onAdd} />)}</div></section>}
       </main>
       <Footer />
     </>
