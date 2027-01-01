@@ -2,6 +2,8 @@
 
 StoreVXM can run as a Vite static site on Vercel and a FastAPI/Qdrant stack on an Ubuntu VPS. The deployment files keep Qdrant and the API off public host ports; the VPS's existing Caddy proxy publishes the API over HTTPS. Qdrant's collection and the embedding model cache use persistent Docker volumes.
 
+For a complete explanation of the application, Qdrant, the search modes, and the hosting architecture, see [project-guide.md](project-guide.md).
+
 ## Vercel frontend
 
 Import `advxm/storeVXM` into Vercel and set the project Root Directory to `frontend`. Vercel detects Vite; use `npm run build` and `dist` if it asks for the build command or output directory. Add `VITE_API_BASE_URL=https://store-api.advxm.space` for Production (and Preview if preview builds should call the production API). Redeploy after changing environment variables. The `frontend/vercel.json` rewrite sends React Router paths back to `index.html`.
