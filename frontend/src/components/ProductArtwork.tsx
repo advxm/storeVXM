@@ -22,16 +22,11 @@ export default function ProductArtwork({ product, className = '' }: { product: P
           <linearGradient id={`${artworkId}-surface`} x1="0" y1="0" x2="1" y2="1"><stop stopColor={palette.mid} /><stop offset="1" stopColor={palette.deep} /></linearGradient>
           <linearGradient id={`${artworkId}-screen`} x1="0" y1="0" x2="1" y2="1"><stop stopColor={palette.screen} /><stop offset="1" stopColor="#f8f8f3" /></linearGradient>
           <filter id={`${artworkId}-shadow`} x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="13" /></filter>
-          <pattern id={`${artworkId}-grid`} width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#fff" strokeOpacity=".38" strokeWidth="1" /></pattern>
         </defs>
         <rect width="640" height="480" fill={palette.paper} />
         <path d="M0 340c130-47 210-17 320-47s213-66 320-38v225H0z" fill="#fff" fillOpacity=".33" />
-        <path d="M412 20h194v194H412z" fill={`url(#${artworkId}-grid)`} opacity=".72" />
-        <circle cx="112" cy="96" r="39" fill={palette.mid} fillOpacity=".15" />
         <ellipse cx="323" cy="373" rx="186" ry="32" fill="#17251f" fillOpacity=".2" filter={`url(#${artworkId}-shadow)`} />
         <ProductShape category={product.category} palette={palette} variant={variant} artworkId={artworkId} />
-        <text x="28" y="445" fill={palette.deep} fillOpacity=".66" fontFamily="ui-monospace,monospace" fontSize="11" letterSpacing="2">SF / {String(product.id).padStart(3, '0')}</text>
-        <text x="610" y="445" textAnchor="end" fill={palette.deep} fillOpacity=".66" fontFamily="ui-monospace,monospace" fontSize="10" letterSpacing="1">{product.category.toUpperCase()}</text>
       </svg>
     </div>
   );

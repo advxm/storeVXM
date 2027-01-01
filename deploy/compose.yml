@@ -24,31 +24,17 @@ services:
     depends_on:
       - qdrant
     networks:
-      - storevxm
-
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    environment:
-      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in deploy/.env}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - api
-    networks:
-      - storevxm
+      storevxm: {}
+      reverse-proxy:
+        aliases:
+          - storevxm-api
 
 networks:
   storevxm:
+  reverse-proxy:
+    external: true
+    name: pipeline-demo_web
 
 volumes:
   qdrant-data:
   embedding-cache:
-  caddy-data:
-  caddy-config:

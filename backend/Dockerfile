@@ -9,7 +9,10 @@ WORKDIR /srv/storevxm
 RUN useradd --create-home --uid 10001 storevxm
 
 COPY backend/requirements.txt /srv/storevxm/backend/requirements.txt
-RUN pip install --no-cache-dir -r /srv/storevxm/backend/requirements.txt
+# Oracle's ARM VPS has no CUDA device. Install the official CPU wheel first so
+# the PyPI resolver does not pull the much larger CUDA-enabled ARM packages.
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install --no-cache-dir -r /srv/storevxm/backend/requirements.txt
 
 COPY backend /srv/storevxm/backend
 COPY dataset /srv/storevxm/dataset

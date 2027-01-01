@@ -1,6 +1,6 @@
 # Production deployment
 
-StoreVXM can run as a Vite static site on Vercel and a FastAPI/Qdrant stack on a small Ubuntu VPS. The deployment files keep Qdrant and the API off public host ports; Caddy publishes the API over HTTPS. Qdrant's collection and the embedding model cache use persistent Docker volumes.
+StoreVXM can run as a Vite static site on Vercel and a FastAPI/Qdrant stack on an Ubuntu VPS. The deployment files keep Qdrant and the API off public host ports; the VPS's existing Caddy proxy publishes the API over HTTPS. Qdrant's collection and the embedding model cache use persistent Docker volumes.
 
 ## Vercel frontend
 
@@ -10,7 +10,7 @@ Attach `store.advxm.space` to the Vercel project, then add the DNS records Verce
 
 ## VPS backend and Qdrant
 
-The compose stack is in `deploy/compose.yml`. It runs the API, a pinned Qdrant image, and Caddy. Qdrant has API-key authentication and no public port mapping. The API is only reachable through Caddy. Caddy requests and renews the API TLS certificate automatically, which requires DNS for `store-api.advxm.space` to point to the VPS and inbound TCP 80/443 to be allowed by the VPS firewall and Oracle Cloud networking rules.
+The compose stack is in `deploy/compose.yml`. It runs the API and a pinned Qdrant image. Qdrant has API-key authentication and no public port mapping. The API is reachable only through the existing Caddy reverse proxy, which requests and renews the API TLS certificate automatically. DNS for `store-api.advxm.space` must point to the VPS, and inbound TCP 80/443 must be allowed by the proxy and Oracle Cloud networking rules.
 
 On the VPS, install Docker Engine and the Docker Compose plugin from Docker's official Ubuntu repository. Clone the repo to `/opt/storevxm`, then configure the server:
 
@@ -20,17 +20,26 @@ cp deploy/.env.example deploy/.env
 openssl rand -hex 32
 ```
 
-Edit `deploy/.env`: keep `API_DOMAIN=store-api.advxm.space`, set `QDRANT_API_KEY` to the random value, and set `CORS_ORIGINS` to the Vercel production origin (for example, `https://store.advxm.space`). Keep this file private; it is ignored by Git.
+Edit `deploy/.env`: set `QDRANT_API_KEY` to the random value, and set `CORS_ORIGINS` to the Vercel production origin (for example, `https://store.advxm.space`). Keep this file private; it is ignored by Git.
 
 Start the stack and initialize the product vectors:
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build
+docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build --remove-orphans
 docker compose --env-file deploy/.env -f deploy/compose.yml run --rm api python backend/ingest.py
 docker compose --env-file deploy/.env -f deploy/compose.yml ps
 ```
 
-The first semantic search downloads the embedding model into a persistent volume. Verify the service at `https://store-api.advxm.space/health` and then test catalogue, keyword, and semantic searches from the deployed frontend.
+Add this site to the VPS's existing Caddyfile, preserving its other sites:
+
+```caddyfile
+store-api.advxm.space {
+  encode zstd gzip
+  reverse_proxy storevxm-api:8000
+}
+```
+
+The existing Caddy container and the API container must share the `pipeline-demo_web` Docker network. Reload Caddy after validating its config. The first semantic search downloads the embedding model into a persistent volume. Verify the service at `https://store-api.advxm.space/health`, then test catalogue, keyword, and semantic searches from the deployed frontend.
 
 ## Updating
 
